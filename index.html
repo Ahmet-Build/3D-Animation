@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Studio — Creative Agency</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black: #03030a;
+      --white: #f0ede8;
+      --accent: #e8ff47;
+      --muted: rgba(240,237,232,0.4);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--black);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      cursor: none;
+      overflow-x: hidden;
+    }
+    #cursor {
+      width: 12px; height: 12px;
+      background: var(--accent);
+      border-radius: 50%;
+      position: fixed; top: 0; left: 0;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      transition: width .3s, height .3s;
+      mix-blend-mode: difference;
+    }
+    #cursor.big { width: 48px; height: 48px; }
+
+    #bg-canvas {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0; pointer-events: none;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 24px 48px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(240,237,232,0.06);
+      backdrop-filter: blur(14px);
+      background: rgba(3,3,10,0.5);
+    }
+    .logo { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:4px; color:var(--accent); }
+    nav ul { list-style:none; display:flex; gap:40px; }
+    nav ul li a { color:var(--muted); text-decoration:none; font-size:13px; letter-spacing:1px; text-transform:uppercase; transition:color .3s; }
+    nav ul li a:hover { color:var(--white); }
+    .nav-cta { background:var(--accent); color:var(--black)!important; padding:8px 20px; border-radius:40px; font-weight:500!important; }
+
+    section { position:relative; z-index:10; }
+
+    /* HERO */
+    #hero { height:100vh; display:flex; align-items:center; padding:0 48px; }
+    .hero-content { max-width:700px; }
+    .hero-label { font-size:11px; letter-spacing:4px; text-transform:uppercase; color:var(--accent); margin-bottom:24px; opacity:0; animation:fadeUp .8s .3s forwards; }
+    .hero-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(72px,10vw,140px); line-height:.9; letter-spacing:2px; margin-bottom:32px; opacity:0; animation:fadeUp .8s .5s forwards; }
+    .hero-title span { color:var(--accent); }
+    .hero-desc { font-size:16px; line-height:1.8; color:var(--muted); max-width:440px; margin-bottom:48px; opacity:0; animation:fadeUp .8s .7s forwards; }
+    .hero-buttons { display:flex; gap:16px; opacity:0; animation:fadeUp .8s .9s forwards; }
+    .btn-primary { background:var(--accent); color:var(--black); border:none; padding:16px 36px; border-radius:50px; font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500; cursor:none; transition:transform .2s,box-shadow .2s; }
+    .btn-primary:hover { transform:scale(1.04); box-shadow:0 0 40px rgba(232,255,71,.35); }
+    .btn-outline { background:transparent; color:var(--white); border:1px solid rgba(240,237,232,.3); padding:16px 36px; border-radius:50px; font-family:'DM Sans',sans-serif; font-size:14px; cursor:none; transition:border-color .2s,background .2s; }
+    .btn-outline:hover { border-color:var(--white); background:rgba(240,237,232,.06); }
+
+    .scroll-indicator { position:absolute; bottom:40px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--muted); font-size:11px; letter-spacing:3px; text-transform:uppercase; }
+    .scroll-line { width:1px; height:48px; background:linear-gradient(to bottom,var(--muted),transparent); animation:scrollAnim 1.5s ease-in-out infinite; }
+
+    /* PLANET INFO TOOLTIP */
+    #planet-tooltip {
+      position:fixed; bottom:40px; left:50%; transform:translateX(-50%);
+      z-index:200;
+      background:rgba(3,3,10,.85);
+      border:1px solid rgba(232,255,71,.25);
+      backdrop-filter:blur(12px);
+      border-radius:40px;
+      padding:10px 28px;
+      display:flex; align-items:center; gap:12px;
+      opacity:0; transition:opacity .4s;
+      pointer-events:none;
+    }
+    #planet-tooltip.show { opacity:1; }
+    #planet-dot { width:10px; height:10px; border-radius:50%; background:var(--accent); }
+    #planet-name { font-family:'Bebas Neue',sans-serif; font-size:16px; letter-spacing:3px; color:var(--white); }
+    #planet-info { font-size:12px; color:var(--muted); }
+
+    /* ZOOM HINT */
+    #zoom-hint {
+      position:fixed; top:50%; right:32px; transform:translateY(-50%);
+      z-index:200;
+      display:flex; flex-direction:column; align-items:center; gap:8px;
+      opacity:0; animation:fadeUp .8s 1.8s forwards;
+    }
+    .zh-line { width:1px; height:40px; background:linear-gradient(to bottom, rgba(232,255,71,.6), transparent); }
+    .zh-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:rgba(232,255,71,.5); writing-mode:vertical-rl; }
+
+    /* MARQUEE */
+    .marquee-section { padding:32px 0; border-top:1px solid rgba(240,237,232,.06); border-bottom:1px solid rgba(240,237,232,.06); overflow:hidden; white-space:nowrap; }
+    .marquee-track { display:inline-flex; gap:64px; animation:marquee 22s linear infinite; }
+    .marquee-item { font-family:'Bebas Neue',sans-serif; font-size:32px; letter-spacing:4px; color:var(--muted); flex-shrink:0; }
+    .marquee-item span { color:var(--accent); margin:0 12px; }
+
+    /* SERVICES */
+    #services { padding:120px 48px; }
+    .section-header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:80px; }
+    .section-tag { font-size:11px; letter-spacing:4px; text-transform:uppercase; color:var(--accent); margin-bottom:16px; }
+    .section-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(48px,6vw,80px); line-height:1; letter-spacing:2px; }
+    .section-desc { font-size:14px; color:var(--muted); line-height:1.8; max-width:280px; text-align:right; }
+    .services-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+    .service-card { background:rgba(240,237,232,.03); border:1px solid rgba(240,237,232,.06); padding:48px 36px; transition:background .4s,border-color .4s; cursor:none; position:relative; overflow:hidden; }
+    .service-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent); transform:scaleX(0); transition:transform .4s; transform-origin:left; }
+    .service-card:hover { background:rgba(232,255,71,.04); border-color:rgba(232,255,71,.15); }
+    .service-card:hover::before { transform:scaleX(1); }
+    .service-num { font-family:'Bebas Neue',sans-serif; font-size:56px; color:rgba(240,237,232,.08); line-height:1; margin-bottom:24px; transition:color .4s; }
+    .service-card:hover .service-num { color:rgba(232,255,71,.15); }
+    .service-name { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:2px; margin-bottom:16px; }
+    .service-text { font-size:13px; line-height:1.8; color:var(--muted); }
+
+    /* WORK */
+    #work { padding:120px 48px; }
+    .work-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:64px; }
+    .work-card { position:relative; overflow:hidden; border-radius:8px; background:rgba(240,237,232,.04); aspect-ratio:16/10; cursor:none; }
+    .work-card:nth-child(1) { grid-column:1/3; aspect-ratio:21/9; }
+    .work-canvas { width:100%; height:100%; display:block; }
+    .work-overlay { position:absolute; bottom:0; left:0; right:0; padding:32px; background:linear-gradient(to top,rgba(3,3,10,.9),transparent); transform:translateY(20px); opacity:0; transition:all .4s; }
+    .work-card:hover .work-overlay { transform:translateY(0); opacity:1; }
+    .work-tag { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+    .work-title { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:2px; }
+
+    /* STATS */
+    .stats-section { padding:80px 48px; display:grid; grid-template-columns:repeat(4,1fr); gap:2px; border-top:1px solid rgba(240,237,232,.06); }
+    .stat { padding:48px 36px; border-right:1px solid rgba(240,237,232,.06); }
+    .stat:last-child { border-right:none; }
+    .stat-num { font-family:'Bebas Neue',sans-serif; font-size:72px; color:var(--accent); line-height:1; margin-bottom:8px; }
+    .stat-label { font-size:13px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+
+    /* CONTACT */
+    #contact { padding:120px 48px; text-align:center; }
+    .contact-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(64px,10vw,130px); letter-spacing:4px; line-height:.9; margin-bottom:48px; }
+    .contact-title em { font-style:normal; -webkit-text-stroke:1px rgba(240,237,232,.4); color:transparent; }
+    .contact-email { font-size:20px; color:var(--muted); text-decoration:none; border-bottom:1px solid rgba(240,237,232,.2); padding-bottom:4px; transition:color .3s,border-color .3s; }
+    .contact-email:hover { color:var(--accent); border-color:var(--accent); }
+
+    footer { padding:32px 48px; border-top:1px solid rgba(240,237,232,.06); display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)} }
+    @keyframes scrollAnim { 0%,100%{transform:scaleY(1);opacity:1}50%{transform:scaleY(.5);opacity:.3} }
+    @keyframes marquee { from{transform:translateX(0)}to{transform:translateX(-50%)} }
+
+    .reveal { opacity:0; transform:translateY(40px); transition:opacity .8s ease,transform .8s ease; }
+    .reveal.visible { opacity:1; transform:translateY(0); }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<canvas id="bg-canvas"></canvas>
+
+<div id="planet-tooltip">
+  <div id="planet-dot"></div>
+  <div id="planet-name">MARS</div>
+  <div id="planet-info">Güneş'ten 4. gezegen</div>
+</div>
+
+<div id="zoom-hint">
+  <div class="zh-line"></div>
+  <div class="zh-label">Scroll → Yaklaş</div>
+</div>
+
+<nav>
+  <div class="logo">FORMA</div>
+  <ul>
+    <li><a href="#services">Hizmetler</a></li>
+    <li><a href="#work">İşler</a></li>
+    <li><a href="#contact">İletişim</a></li>
+    <li><a href="#contact" class="nav-cta">Başlayalım</a></li>
+  </ul>
+</nav>
+
+<section id="hero">
+  <div class="hero-content">
+    <p class="hero-label">3D Tasarım & Geliştirme</p>
+    <h1 class="hero-title">Sınırları<br><span>Yeniden</span><br>Çiz.</h1>
+    <p class="hero-desc">Dijital deneyimleri 3 boyutlu düşünüyoruz. Markanızı hareket, derinlik ve doku ile hayata geçiriyoruz.</p>
+    <div class="hero-buttons">
+      <button class="btn-primary">Portföyü Gör</button>
+      <button class="btn-outline">Bizimle Çalış</button>
+    </div>
+  </div>
+  <div class="scroll-indicator">
+    <div class="scroll-line"></div>
+    <span>Kaydır</span>
+  </div>
+</section>
+
+<div class="marquee-section">
+  <div class="marquee-track">
+    <span class="marquee-item">3D TASARIM <span>✦</span></span>
+    <span class="marquee-item">WEB GELİŞTİRME <span>✦</span></span>
+    <span class="marquee-item">MOTION DESIGN <span>✦</span></span>
+    <span class="marquee-item">MARKA KİMLİĞİ <span>✦</span></span>
+    <span class="marquee-item">EVREN & UZAY <span>✦</span></span>
+    <span class="marquee-item">3D TASARIM <span>✦</span></span>
+    <span class="marquee-item">WEB GELİŞTİRME <span>✦</span></span>
+    <span class="marquee-item">MOTION DESIGN <span>✦</span></span>
+    <span class="marquee-item">MARKA KİMLİĞİ <span>✦</span></span>
+    <span class="marquee-item">EVREN & UZAY <span>✦</span></span>
+  </div>
+</div>
+
+<section id="services">
+  <div class="section-header reveal">
+    <div><p class="section-tag">Ne Yapıyoruz</p><h2 class="section-title">HİZMETLER</h2></div>
+    <p class="section-desc">En son teknoloji ile birleştirdiğimiz yaratıcı yaklaşım.</p>
+  </div>
+  <div class="services-grid reveal">
+    <div class="service-card"><div class="service-num">01</div><h3 class="service-name">3D Web Deneyimi</h3><p class="service-text">Three.js ve WebGL ile tarayıcıda çalışan tam 3D interaktif deneyimler.</p></div>
+    <div class="service-card"><div class="service-num">02</div><h3 class="service-name">Motion Design</h3><p class="service-text">GSAP ve CSS animasyonları ile sitenize hayat katıyoruz. Her kaydırma bir deneyime dönüşüyor.</p></div>
+    <div class="service-card"><div class="service-num">03</div><h3 class="service-name">Ürün Görselleştirme</h3><p class="service-text">Ürünlerinizi 3D olarak sergileyin. Gerçekçi malzeme ve ışıklandırma ile.</p></div>
+  </div>
+</section>
+
+<section id="work">
+  <div class="section-header reveal">
+    <div><p class="section-tag">Portföy</p><h2 class="section-title">SEÇME<br>İŞLER</h2></div>
+    <p class="section-desc">Her proje bir sorunu çözmek için tasarlandı.</p>
+  </div>
+  <div class="work-grid reveal">
+    <div class="work-card"><canvas class="work-canvas" id="wc1"></canvas><div class="work-overlay"><p class="work-tag">Marka Kimliği</p><h3 class="work-title">NOVA BRAND SYSTEM</h3></div></div>
+    <div class="work-card"><canvas class="work-canvas" id="wc2"></canvas><div class="work-overlay"><p class="work-tag">3D Web</p><h3 class="work-title">ORBIT EXPERIENCE</h3></div></div>
+    <div class="work-card"><canvas class="work-canvas" id="wc3"></canvas><div class="work-overlay"><p class="work-tag">Motion</p><h3 class="work-title">FLUX MOTION REEL</h3></div></div>
+  </div>
+</section>
+
+<div class="stats-section reveal">
+  <div class="stat"><div class="stat-num">147</div><div class="stat-label">Tamamlanan Proje</div></div>
+  <div class="stat"><div class="stat-num">98%</div><div class="stat-label">Müşteri Memnuniyeti</div></div>
+  <div class="stat"><div class="stat-num">12</div><div class="stat-label">Ödül</div></div>
+  <div class="stat"><div class="stat-num">6+</div><div class="stat-label">Yıl Deneyim</div></div>
+</div>
+
+<section id="contact">
+  <h2 class="contact-title reveal">BİRLİKTE<br><em>YARATALIM</em></h2>
+  <div class="reveal"><a href="mailto:merhaba@forma.studio" class="contact-email">merhaba@forma.studio</a></div>
+</section>
+
+<footer>
+  <div class="logo">FORMA</div>
+  <p>© 2025 Forma Studio. Tüm hakları saklıdır.</p>
+  <div style="display:flex;gap:24px;">
+    <a href="#" style="color:var(--muted);text-decoration:none;font-size:12px;">Instagram</a>
+    <a href="#" style="color:var(--muted);text-decoration:none;font-size:12px;">Behance</a>
+    <a href="#" style="color:var(--muted);text-decoration:none;font-size:12px;">LinkedIn</a>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---- CURSOR ---- */
+const cursor = document.getElementById('cursor');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top  = e.clientY + 'px';
+});
+document.querySelectorAll('button,a,.service-card,.work-card').forEach(el => {
+  el.addEventListener('mouseenter', () => cursor.classList.add('big'));
+  el.addEventListener('mouseleave', () => cursor.classList.remove('big'));
+});
+
+/* ================================================================
+   SOLAR SYSTEM BACKGROUND — scroll = zoom + rotation
+================================================================ */
+(function() {
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 2000);
+  // Başlangıç: uzakta, genel bakış
+  camera.position.set(0, 30, 90);
+  camera.lookAt(0, 0, 0);
+
+  /* ---- IŞIKLAR ---- */
+  const sunLight = new THREE.PointLight(0xfff3aa, 3.5, 400);
+  sunLight.position.set(0, 0, 0);
+  scene.add(sunLight);
+  scene.add(new THREE.AmbientLight(0x111133, 1.2));
+
+  /* ---- GÜNEŞ ---- */
+  const sunGeo = new THREE.SphereGeometry(4, 40, 40);
+  const sunMat = new THREE.MeshBasicMaterial({ color: 0xffd04a });
+  const sun = new THREE.Mesh(sunGeo, sunMat);
+  scene.add(sun);
+
+  // Güneş corona (glow ring)
+  const coronaGeo = new THREE.SphereGeometry(5.2, 40, 40);
+  const coronaMat = new THREE.MeshBasicMaterial({ color: 0xff9900, transparent: true, opacity: 0.08, side: THREE.BackSide });
+  scene.add(new THREE.Mesh(coronaGeo, coronaMat));
+
+  /* ---- GEZEGENLER ---- */
+  const PLANETS = [
+    { name:'Merkür',  info:'Güneş\'e en yakın gezegen',   r:0.5,  dist:9,   speed:1.6,  color:0xaaaaaa, tilt:0 },
+    { name:'Venüs',   info:'En sıcak gezegen',             r:0.9,  dist:13,  speed:1.1,  color:0xe8c57a, tilt:0 },
+    { name:'Dünya',   info:'Yaşamın evi',                  r:1.0,  dist:18,  speed:0.8,  color:0x4488ff, tilt:23.5 },
+    { name:'Mars',    info:'Kızıl Gezegen',                r:0.6,  dist:24,  speed:0.55, color:0xdd5533, tilt:25 },
+    { name:'Jüpiter', info:'Güneş Sistemi\'nin devi',      r:2.8,  dist:38,  speed:0.2,  color:0xc97c3a, tilt:3 },
+    { name:'Satürn',  info:'Halkalı güzellik',             r:2.2,  dist:52,  speed:0.14, color:0xe8d5a0, tilt:27, rings:true },
+    { name:'Uranüs',  info:'Yan dönen gezegen',            r:1.5,  dist:64,  speed:0.08, color:0x88ddee, tilt:98 },
+    { name:'Neptün',  info:'Rüzgarların gezegeni',         r:1.4,  dist:74,  speed:0.05, color:0x3355ff, tilt:28 },
+  ];
+
+  const planetMeshes = [];
+
+  PLANETS.forEach(p => {
+    // Orbit çizgisi
+    const pts = [];
+    for (let i = 0; i <= 128; i++) {
+      const a = (i / 128) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * p.dist, 0, Math.sin(a) * p.dist));
+    }
+    const orbitGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    const orbitMat = new THREE.LineBasicMaterial({ color: 0x334455, transparent: true, opacity: 0.35 });
+    scene.add(new THREE.Line(orbitGeo, orbitMat));
+
+    // Pivot (etrafında dönsün diye)
+    const pivot = new THREE.Object3D();
+    pivot.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(pivot);
+
+    // Gezegen
+    const geo = new THREE.SphereGeometry(p.r, 28, 28);
+    const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.55, metalness: 0.25 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.x = p.dist;
+    mesh.rotation.z = THREE.MathUtils.degToRad(p.tilt);
+    pivot.add(mesh);
+
+    // Satürn halkaları
+    if (p.rings) {
+      const rGeo = new THREE.RingGeometry(p.r * 1.5, p.r * 2.6, 64);
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xc8b07a, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+      const ring = new THREE.Mesh(rGeo, rMat);
+      ring.rotation.x = Math.PI / 2.5;
+      mesh.add(ring);
+    }
+
+    // Atmosfer halkası (Dünya için)
+    if (p.name === 'Dünya') {
+      const atmGeo = new THREE.SphereGeometry(p.r * 1.08, 28, 28);
+      const atmMat = new THREE.MeshBasicMaterial({ color: 0x4488ff, transparent: true, opacity: 0.1, side: THREE.BackSide });
+      mesh.add(new THREE.Mesh(atmGeo, atmMat));
+    }
+
+    planetMeshes.push({ pivot, mesh, speed: p.speed, name: p.name, info: p.info, color: p.color, dist: p.dist });
+  });
+
+  /* ---- YILDIZ ALANI (2 katman: yakın + uzak) ---- */
+  function makeStars(count, spread, size, opacity) {
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * spread;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size, transparent: true, opacity }));
+  }
+  scene.add(makeStars(2000, 600,  0.18, 0.8));
+  scene.add(makeStars(1500, 1400, 0.12, 0.5));
+
+  /* ---- SCROLL & ZOOM ---- */
+  // Kameranın scroll ile gideceği pozisyonlar:
+  // 0% → uzaktan genel bakış
+  // 50% → güneş sistemi ortası, eğimli
+  // 100% → güneşe çok yakın
+  const CAM_KEYFRAMES = [
+    { pos: new THREE.Vector3(0, 30, 90),  look: new THREE.Vector3(0, 0, 0) },   // start
+    { pos: new THREE.Vector3(20, 15, 55), look: new THREE.Vector3(0, 0, 0) },   // mid1
+    { pos: new THREE.Vector3(-10, 8, 30), look: new THREE.Vector3(0, 0, 0) },   // mid2
+    { pos: new THREE.Vector3(5, 4, 12),   look: new THREE.Vector3(0, 0, 0) },   // close
+    { pos: new THREE.Vector3(2, 1, 5.5),  look: new THREE.Vector3(0, 0, 0) },   // very close (güneşe yakın)
+  ];
+
+  let scrollProgress = 0, targetScroll = 0;
+  window.addEventListener('scroll', () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    targetScroll = window.scrollY / max;
+  });
+
+  // Tooltip
+  const tooltip   = document.getElementById('planet-tooltip');
+  const pdot      = document.getElementById('planet-dot');
+  const pname     = document.getElementById('planet-name');
+  const pinfo     = document.getElementById('planet-info');
+  let tooltipTimer = null;
+
+  function showTooltip(name, info, color) {
+    pname.textContent = name;
+    pinfo.textContent = info;
+    pdot.style.background = '#' + color.toString(16).padStart(6, '0');
+    tooltip.classList.add('show');
+    clearTimeout(tooltipTimer);
+    tooltipTimer = setTimeout(() => tooltip.classList.remove('show'), 3000);
+  }
+
+  // Hangi gezegene yakın olduğumuzu kontrol et (scroll ilerledikçe)
+  let lastShown = '';
+  function checkPlanetProximity() {
+    const camPos = camera.position;
+    planetMeshes.forEach(p => {
+      const worldPos = new THREE.Vector3();
+      p.mesh.getWorldPosition(worldPos);
+      const dist = camPos.distanceTo(worldPos);
+      if (dist < p.dist * 0.45 && p.name !== lastShown) {
+        lastShown = p.name;
+        showTooltip(p.name, p.info, p.color);
+      }
+    });
+  }
+
+  /* Fare parallax */
+  let mx = 0, my = 0;
+  document.addEventListener('mousemove', e => {
+    mx = (e.clientX / window.innerWidth  - 0.5);
+    my = (e.clientY / window.innerHeight - 0.5);
+  });
+
+  /* Lerp yardımcısı */
+  function lerpVec(a, b, t) {
+    return new THREE.Vector3(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.z + (b.z - a.z) * t
+    );
+  }
+
+  let frame = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    frame++;
+
+    /* Smooth scroll */
+    scrollProgress += (targetScroll - scrollProgress) * 0.06;
+    const sp = Math.min(Math.max(scrollProgress, 0), 0.9999);
+
+    /* Keyframe interpolasyonu */
+    const kLen = CAM_KEYFRAMES.length - 1;
+    const kIdx = sp * kLen;
+    const k0 = Math.floor(kIdx);
+    const k1 = Math.min(k0 + 1, kLen);
+    const kt = kIdx - k0;
+    const smoothT = kt * kt * (3 - 2 * kt); // smoothstep
+
+    const targetPos  = lerpVec(CAM_KEYFRAMES[k0].pos,  CAM_KEYFRAMES[k1].pos,  smoothT);
+    const targetLook = lerpVec(CAM_KEYFRAMES[k0].look, CAM_KEYFRAMES[k1].look, smoothT);
+
+    // Fare offset (küçük)
+    targetPos.x += mx * 3;
+    targetPos.y += -my * 2;
+
+    camera.position.lerp(targetPos, 0.04);
+    const currentLook = new THREE.Vector3();
+    camera.getWorldDirection(currentLook);
+    camera.lookAt(targetLook);
+
+    /* Gezegenler dönsün */
+    planetMeshes.forEach(p => {
+      p.pivot.rotation.y += p.speed * 0.004;
+      p.mesh.rotation.y  += 0.008;
+    });
+
+    /* Güneş pulse */
+    const pulse = 1 + Math.sin(frame * 0.03) * 0.015;
+    sun.scale.setScalar(pulse);
+
+    /* Proximity tooltip */
+    if (frame % 20 === 0) checkPlanetProximity();
+
+    /* FOV daraltma — yaklaştıkça biraz zoom etkisi */
+    const targetFov = 55 - sp * 22;
+    camera.fov += (targetFov - camera.fov) * 0.04;
+    camera.updateProjectionMatrix();
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+
+/* ---- WORK CARD MİNİ SAHNELER ---- */
+function miniScene(id, color, shape) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const W = canvas.offsetWidth || 800, H = canvas.offsetHeight || 300;
+  canvas.width = W; canvas.height = H;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(W, H);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, W/H, 0.1, 100);
+  camera.position.z = 6;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  const light = new THREE.PointLight(color, 3, 20);
+  light.position.set(4, 4, 4);
+  scene.add(light);
+  let geo;
+  if (shape==='oct')  geo = new THREE.OctahedronGeometry(1.8);
+  else if (shape==='icos') geo = new THREE.IcosahedronGeometry(1.8);
+  else geo = new THREE.TorusKnotGeometry(1.2, 0.4, 128, 16);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness:0.2, metalness:0.9 }));
+  scene.add(mesh);
+  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, wireframe:true, transparent:true, opacity:0.1 })));
+  let f = 0;
+  (function draw() {
+    requestAnimationFrame(draw); f++;
+    mesh.rotation.x = f * 0.006; mesh.rotation.y = f * 0.009;
+    light.position.x = Math.cos(f*0.02)*5; light.position.z = Math.sin(f*0.02)*5;
+    renderer.render(scene, camera);
+  })();
+}
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    miniScene('wc1', 0xe8ff47, 'oct');
+    miniScene('wc2', 0x60a5fa, 'icos');
+    miniScene('wc3', 0xf472b6, 'torus');
+  }, 200);
+});
+
+/* ---- REVEAL ---- */
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(r => obs.observe(r));
+</script>
+</body>
+</html>
